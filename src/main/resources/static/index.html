@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PackMeter · 计费测试台</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0f1115;
+  --surface: #191919;
+  --surface-2: #20242c;
+  --border: #2c313a;
+  --text: #efefef;
+  --text-2: #9c9c9c;
+  --blue: #338ced;
+  --orange: #e76624;
+  --aqua: #00a888;
+  --yellow: #d28e05;
+  --red: #eb6263;
+  --green: #0aac23;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.55 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+}
+header {
+  display: flex; align-items: center; gap: 16px;
+  padding: 14px 24px; border-bottom: 1px solid var(--border); background: var(--surface);
+  flex-wrap: wrap;
+}
+header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+header nav a {
+  color: var(--text-2); text-decoration: none; margin-left: 14px; font-size: 13px;
+}
+header nav a:hover { color: var(--text); }
+header .spacer { flex: 1; }
+.layout {
+  display: grid; grid-template-columns: 380px 1fr; gap: 18px;
+  padding: 18px 24px; max-width: 1500px; margin: 0 auto;
+}
+@media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 16px; margin-bottom: 16px;
+}
+.card h2 { font-size: 14px; margin: 0 0 12px; color: var(--text); font-weight: 600; }
+label { display: block; font-size: 12px; color: var(--text-2); margin: 10px 0 4px; }
+input, select {
+  width: 100%; padding: 8px 10px; border-radius: 7px;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+  font-size: 13px;
+}
+input:focus, select:focus { outline: 1px solid var(--blue); border-color: var(--blue); }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+button {
+  border: 0; border-radius: 7px; padding: 9px 14px; font-size: 13px;
+  cursor: pointer; color: #fff; font-weight: 600;
+}
+.btn-primary { background: var(--blue); }
+.btn-orange { background: var(--orange); }
+.btn-aqua { background: var(--aqua); }
+.btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+.btn-danger { background: #8a2f30; }
+button:hover { filter: brightness(1.12); }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th, td { padding: 8px 9px; text-align: left; border-bottom: 1px solid var(--border); }
+th { color: var(--text-2); font-weight: 500; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.badge {
+  display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px;
+  font-weight: 600;
+}
+.b-FREE_TRIAL { background: rgba(51,140,237,.18); color: #7db4f4; }
+.b-PROMO { background: rgba(231,102,36,.18); color: #f09060; }
+.b-PERMANENT { background: rgba(0,168,136,.18); color: #4ec9b0; }
+.b-POSTPAID { background: rgba(210,142,5,.18); color: #e2b24c; }
+.b-FROZEN { background: rgba(210,142,5,.2); color: #e2b24c; }
+.b-SETTLED { background: rgba(10,172,35,.18); color: #5fd074; }
+.b-RELEASED { background: rgba(235,98,99,.16); color: #f08889; }
+pre {
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+  padding: 12px; font-size: 12px; overflow: auto; max-height: 340px; margin: 0;
+  white-space: pre-wrap; word-break: break-all;
+}
+.muted { color: var(--text-2); font-size: 12px; }
+.pill { font-size: 11px; color: var(--text-2); }
+.bar-cell { position: relative; min-width: 120px; }
+.mini-bar { height: 7px; border-radius: 4px; background: var(--blue); margin-top: 5px; }
+.toast {
+  position: fixed; right: 20px; bottom: 20px; max-width: 420px; z-index: 50;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px;
+  padding: 12px 15px; font-size: 13px; display: none;
+}
+.toast.err { border-color: #8a2f30; }
+.toast.ok { border-color: var(--green); }
+.tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+.tabs button { padding: 6px 12px; font-weight: 500; }
+.tabs button.active { background: var(--blue); }
+.split-line { display: flex; gap: 8px; align-items: center; font-size: 12px; padding: 3px 0; color: var(--text-2); }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>PackMeter 两阶段计费测试台</h1>
+  <nav>
+    <a href="index.html">测试台</a>
+    <a href="dashboard.html">可观测看板</a>
+  </nav>
+  <span class="spacer"></span>
+  <span class="pill" id="base-hint">API: /api</span>
+  <button class="btn-danger" onclick="resetDemo()">重置演示数据</button>
+</header>
+
+<div class="layout">
+  <div>
+    <div class="card">
+      <h2>① 预授权冻结 Freeze</h2>
+      <label>请求 ID（幂等键，留空自动生成）</label>
+      <input id="f-req" placeholder="req-...">
+      <label>账户 ID</label>
+      <input id="f-account" value="1001">
+      <div class="row">
+        <div><label>预估调用量</label><input id="f-qty" type="number" value="150"></div>
+        <div><label>冻结超时秒（可空=默认）</label><input id="f-ttl" type="number" placeholder="300"></div>
+      </div>
+      <div class="actions">
+        <button class="btn-primary" onclick="doFreeze()">发起冻结</button>
+        <button class="btn-ghost" onclick="genId()">生成请求ID</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>② 结算 Settle（多退少补）</h2>
+      <label>请求 ID</label>
+      <input id="s-req" placeholder="复用上面的请求 ID">
+      <label>真实消耗量</label>
+      <input id="s-qty" type="number" value="120">
+      <div class="actions">
+        <button class="btn-aqua" onclick="doSettle()">提交结算</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>③ 手动释放 / 查询</h2>
+      <label>请求 ID</label>
+      <input id="r-req" placeholder="请求 ID">
+      <div class="actions">
+        <button class="btn-orange" onclick="doRelease()">手动释放</button>
+        <button class="btn-ghost" onclick="doInspect()">查询请求</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>④ 新建资源包</h2>
+      <label>账户 ID</label>
+      <input id="p-account" value="1001">
+      <div class="row">
+        <div><label>类型</label>
+          <select id="p-type">
+            <option>FREE_TRIAL</option><option>PROMO</option>
+            <option>PERMANENT</option><option>POSTPAID</option>
+          </select>
+        </div>
+        <div><label>额度 / 信用上限</label><input id="p-qty" type="number" value="100"></div>
+      </div>
+      <label>过期时间（可空）</label>
+      <input id="p-expire" type="datetime-local">
+      <div class="actions"><button class="btn-ghost" onclick="createPackage()">创建资源包</button></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>账户资源包现状 <span class="muted" id="account-summary"></span></h2>
+      <table>
+        <thead><tr>
+          <th>ID</th><th>类型</th><th class="num">总额度</th>
+          <th class="num">可用</th><th class="num">冻结中</th>
+          <th class="num">后付已用</th><th>过期时间</th><th>状态</th>
+        </tr></thead>
+        <tbody id="pkg-tbody"></tbody>
+      </table>
+      <div class="actions">
+        <button class="btn-ghost" onclick="loadAccount()">刷新余额</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>最近计费请求（含拆单流水）</h2>
+      <table>
+        <thead><tr>
+          <th>请求 ID</th><th>状态</th><th class="num">预估</th>
+          <th class="num">实际</th><th>冻结过期</th><th>流水拆单</th>
+        </tr></thead>
+        <tbody id="req-tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>原始响应</h2>
+      <pre id="raw-output">// 操作结果会显示在这里</pre>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const TYPE_COLOR = {FREE_TRIAL:'#338ced', PROMO:'#e76624', PERMANENT:'#00a888', POSTPAID:'#d28e05'};
+let currentAccount = 1001;
+
+function genId() { document.getElementById('f-req').value = 'req-' + crypto.randomUUID().slice(0,8); }
+function toast(msg, ok=true) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast ' + (ok ? 'ok' : 'err');
+  t.style.display = 'block';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.style.display = 'none', 4200);
+}
+function showRaw(obj) { document.getElementById('raw-output').textContent = JSON.stringify(obj, null, 2); }
+async function api(path, body) {
+  const opt = body ? {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)} : {};
+  const res = await fetch(path, opt);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { toast('HTTP ' + res.status + ' · ' + (data.message || res.statusText), false); throw data; }
+  return data;
+}
+function fmtTime(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleString('zh-CN', {hour12:false});
+}
+function fmtEpoch(sec) { return sec ? fmtTime(new Date(sec*1000).toISOString()) : '永久'; }
+
+async function doFreeze() {
+  const reqId = document.getElementById('f-req').value || ('req-' + crypto.randomUUID().slice(0,8));
+  document.getElementById('f-req').value = reqId;
+  document.getElementById('s-req').value = reqId;
+  document.getElementById('r-req').value = reqId;
+  const body = {
+    requestId: reqId,
+    accountId: Number(document.getElementById('f-account').value),
+    estimatedQty: Number(document.getElementById('f-qty').value)
+  };
+  const ttl = document.getElementById('f-ttl').value;
+  if (ttl) body.expireAtEpochSecond = Math.floor(Date.now()/1000) + Number(ttl);
+  const data = await api('/api/billing/freeze', body);
+  showRaw(data); toast('冻结成功，拆单 ' + data.splits.length + ' 笔');
+  refreshAll();
+}
+async function doSettle() {
+  const data = await api('/api/billing/settle', {
+    requestId: document.getElementById('s-req').value,
+    finalQty: Number(document.getElementById('s-qty').value)
+  });
+  showRaw(data); toast('结算完成：状态 ' + data.status);
+  refreshAll();
+}
+async function doRelease() {
+  const data = await api('/api/billing/release', {requestId: document.getElementById('r-req').value});
+  showRaw(data); toast('已释放冻结');
+  refreshAll();
+}
+async function doInspect() {
+  const id = document.getElementById('r-req').value;
+  const data = await api('/api/billing/requests/' + encodeURIComponent(id));
+  showRaw(data);
+}
+async function createPackage() {
+  const body = {
+    accountId: Number(document.getElementById('p-account').value),
+    packageType: document.getElementById('p-type').value,
+    totalBalance: Number(document.getElementById('p-qty').value)
+  };
+  const exp = document.getElementById('p-expire').value;
+  if (exp) body.expireAtEpochSecond = Math.floor(new Date(exp).getTime()/1000);
+  if (body.packageType === 'POSTPAID') body.creditLimit = body.totalBalance;
+  const data = await api('/api/packages', body);
+  showRaw(data); toast('资源包已创建 #' + data.packageId);
+  refreshAll();
+}
+async function resetDemo() {
+  await api('/api/demo/reset', {});
+  toast('演示数据已重置'); refreshAll();
+}
+
+async function loadAccount() {
+  currentAccount = Number(document.getElementById('f-account').value) || 1001;
+  const acc = await api('/api/accounts/' + currentAccount);
+  document.getElementById('account-summary').textContent =
+    `总可用 ${acc.totalAvailable} · 总冻结 ${acc.totalFrozen} · ${acc.packages.length} 个包`;
+  const maxTotal = Math.max(1, ...acc.packages.map(p => Math.max(p.totalBalance, p.creditLimit)));
+  document.getElementById('pkg-tbody').innerHTML = acc.packages.map(p => `
+    <tr>
+      <td>${p.id}</td>
+      <td><span class="badge b-${p.packageType}">${p.packageType}</span></td>
+      <td class="num">${p.packageType==='POSTPAID' ? p.creditLimit : p.totalBalance + (p.status==='EXHAUSTED'?' (已耗尽)':'')}</td>
+      <td class="num">${p.availableBalance}</td>
+      <td class="num">${p.frozenBalance}</td>
+      <td class="num">${p.postpaidUsed || '—'}</td>
+      <td>${p.expired ? '<span style="color:#f08889">已过期</span>' : fmtEpoch(p.expireAtEpochSecond)}</td>
+      <td>${p.status}</td>
+    </tr>`).join('');
+}
+
+async function loadRequests() {
+  const list = await api('/api/accounts/' + currentAccount + '/requests');
+  document.getElementById('req-tbody').innerHTML = list.map(r => `
+    <tr>
+      <td style="font-family:monospace;font-size:11.5px">${r.requestId}</td>
+      <td><span class="badge b-${r.status}">${r.status}</span></td>
+      <td class="num">${r.estimatedQty}</td>
+      <td class="num">${r.finalQty ?? '—'}</td>
+      <td>${fmtTime(r.expireAt)}</td>
+      <td>${r.ledgers.map(l => `<div class="split-line">
+          <span class="dot" style="background:${actionColor(l.action)}"></span>
+          <span class="badge b-${l.action === 'FREEZE' ? 'FROZEN' : l.action.includes('REFUND')||l.action.includes('RELEASE') ? 'RELEASED' : 'SETTLED'}">${l.action}</span>
+          <span>包#${l.packageId} · ${l.qty}</span>
+        </div>`).join('')}</td>
+    </tr>`).join('');
+}
+function actionColor(a) {
+  if (a === 'FREEZE') return '#d28e05';
+  if (a.includes('REFUND') || a.includes('RELEASE')) return '#eb6263';
+  return '#0aac23';
+}
+function refreshAll() { loadAccount().then(loadRequests).catch(()=>{}); }
+genId();
+refreshAll();
+setInterval(() => loadRequests().catch(()=>{}), 5000);
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: packmeter-postgres
+    environment:
+      POSTGRES_DB: packmeter
+      POSTGRES_USER: packmeter
+      POSTGRES_PASSWORD: packmeter
+      TZ: Asia/Shanghai
+    ports:
+      - "5432:5432"
+    volumes:
+      - packmeter-pgdata:/var/lib/postgresql/data
+      - ./src/main/resources/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./src/main/resources/db/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U packmeter -d packmeter"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  packmeter-pgdata:

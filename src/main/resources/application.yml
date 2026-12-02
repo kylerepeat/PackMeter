@@ -1,0 +1,35 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: packmeter
+  datasource:
+    url: ${POSTGRES_JDBC_URL:jdbc:postgresql://localhost:5432/packmeter}
+    username: ${POSTGRES_USER:packmeter}
+    password: ${POSTGRES_PASSWORD:packmeter}
+    hikari:
+      maximum-pool-size: 50
+      minimum-idle: 5
+      connection-timeout: 10000
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/schema.sql
+      data-locations: classpath:db/seed.sql
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+billing:
+  # Default time-to-live of a freeze (hold) before the sweeper releases it.
+  freeze-ttl-seconds: 300
+  auto-release:
+    enabled: true
+    fixed-delay-ms: 5000

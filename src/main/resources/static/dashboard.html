@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PackMeter · 可观测看板</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0f1115;
+  --surface: #191919;
+  --surface-2: #20242c;
+  --border: #2c313a;
+  --text: #efefef;
+  --text-2: #9c9c9c;
+  --series-1: #338ced; /* consumed  */
+  --series-2: #e76624; /* released  */
+  --series-3: #00a888; /* refunded  */
+  --series-4: #d28e05; /* frozen    */
+  --good: #0aac23;
+  --critical: #eb6263;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f5f6f8;
+    --surface: #ffffff;
+    --surface-2: #f0f2f5;
+    --border: #d9dde3;
+    --text: #191919;
+    --text-2: #666666;
+    --series-1: #257de0;
+    --series-2: #f47230;
+    --series-3: #00b894;
+    --series-4: #f2a600;
+    --good: #008a17;
+    --critical: #ec4647;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.55 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+}
+header {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 14px 24px; border-bottom: 1px solid var(--border); background: var(--surface);
+}
+header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+header nav a { color: var(--text-2); text-decoration: none; margin-right: 14px; font-size: 13px; }
+header nav a:hover { color: var(--text); }
+.spacer { flex: 1; }
+.wrap { padding: 18px 24px; max-width: 1500px; margin: 0 auto; }
+.grid { display: grid; gap: 16px; }
+.grid-4 { grid-template-columns: repeat(4, 1fr); }
+.grid-2 { grid-template-columns: 1fr 1fr; }
+@media (max-width: 1100px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } .grid-2 { grid-template-columns: 1fr; } }
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 16px 18px;
+}
+.card h2 { font-size: 14px; margin: 0 0 14px; font-weight: 600; }
+.kpi .label { font-size: 12px; color: var(--text-2); }
+.kpi .value { font-size: 28px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.kpi .sub { font-size: 11.5px; color: var(--text-2); margin-top: 2px; }
+.badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.badge.ok { background: rgba(10,172,35,.16); color: var(--good); }
+.badge.bad { background: rgba(235,98,99,.16); color: var(--critical); }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th, td { padding: 7px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+th { color: var(--text-2); font-weight: 500; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-2); margin-bottom: 10px; }
+.legend .item { display: flex; align-items: center; gap: 6px; }
+.legend .swatch { width: 11px; height: 11px; border-radius: 3px; }
+svg text { fill: var(--text-2); font-size: 11px; }
+.bar-label { fill: var(--text); font-size: 11px; font-weight: 600; }
+.seg { cursor: pointer; }
+.seg:hover { stroke: var(--surface); stroke-width: 1.5; }
+.controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+input, select, button {
+  padding: 7px 10px; border-radius: 7px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text); font-size: 13px;
+}
+button { cursor: pointer; font-weight: 600; }
+button.primary { background: var(--series-1); border-color: var(--series-1); color: #fff; }
+#tooltip {
+  position: fixed; display: none; pointer-events: none; z-index: 60;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+  padding: 9px 12px; font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.35);
+  max-width: 280px;
+}
+#tooltip .t-title { font-weight: 700; margin-bottom: 4px; color: var(--text); }
+#tooltip .t-row { display: flex; justify-content: space-between; gap: 14px; color: var(--text-2); }
+#tooltip .t-row b { color: var(--text); font-variant-numeric: tabular-nums; }
+.ledger-action { font-size: 11px; padding: 2px 7px; border-radius: 999px; font-weight: 600; }
+.a-FREEZE { background: rgba(210,142,5,.2); color: var(--series-4); }
+.a-SETTLE_CONSUME, .a-EXTRA_DEDUCT { background: rgba(51,140,237,.18); color: var(--series-1); }
+.a-SETTLE_REFUND { background: rgba(0,168,136,.18); color: var(--series-3); }
+.a-TIMEOUT_RELEASE, .a-MANUAL_RELEASE { background: rgba(231,102,36,.18); color: var(--series-2); }
+.muted { color: var(--text-2); font-size: 12px; }
+.pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--good); display: inline-block; animation: pulse 1.6s infinite; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>PackMeter 可观测看板</h1>
+  <nav>
+    <a href="index.html">测试台</a>
+    <a href="dashboard.html">可观测看板</a>
+  </nav>
+  <span class="spacer"></span>
+  <div class="controls">
+    <label class="muted">账户</label>
+    <input id="account-input" type="number" value="1001" style="width:110px">
+    <label class="muted">对账日期</label>
+    <input id="date-input" type="date">
+    <button class="primary" onclick="loadAll()">刷新</button>
+    <label class="muted"><input type="checkbox" id="auto" checked style="width:auto"> 5 秒自动刷新 <span class="pulse"></span></label>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="grid grid-4" id="kpi-row">
+    <div class="card kpi"><div class="label">总可用额度</div><div class="value" id="kpi-available">–</div><div class="sub">全部资源包可用余额之和</div></div>
+    <div class="card kpi"><div class="label">冻结中额度</div><div class="value" id="kpi-frozen">–</div><div class="sub">预授权未结算的占用</div></div>
+    <div class="card kpi"><div class="label">后付费已用信用</div><div class="value" id="kpi-postpaid">–</div><div class="sub">受信用上限约束</div></div>
+    <div class="card kpi"><div class="label">日对账状态</div><div class="value" id="kpi-balanced" style="font-size:20px;padding-top:6px">–</div><div class="sub" id="kpi-date"></div></div>
+  </div>
+
+  <div class="grid grid-2" style="margin-top:16px">
+    <div class="card">
+      <h2>资源包余额构成（可用 / 冻结 / 已消耗）</h2>
+      <div class="legend">
+        <span class="item"><span class="swatch" style="background:var(--series-1)"></span>可用</span>
+        <span class="item"><span class="swatch" style="background:var(--series-4)"></span>冻结</span>
+        <span class="item"><span class="swatch" style="background:var(--surface-2);border:1px solid var(--border)"></span>已消耗</span>
+      </div>
+      <div id="chart-packages"></div>
+    </div>
+    <div class="card">
+      <h2>当日计费活动量（按动作）</h2>
+      <div class="legend">
+        <span class="item"><span class="swatch" style="background:var(--series-1)"></span>消耗 CONSUME</span>
+        <span class="item"><span class="swatch" style="background:var(--series-4)"></span>冻结 FREEZE</span>
+        <span class="item"><span class="swatch" style="background:var(--series-3)"></span>退还 REFUND</span>
+        <span class="item"><span class="swatch" style="background:var(--series-2)"></span>释放 RELEASE</span>
+      </div>
+      <div id="chart-activity"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>按天对账明细（期初额度 → 当日变动 → 期末余额）</h2>
+    <table>
+      <thead><tr>
+        <th>包 ID</th><th>类型</th><th class="num">期初额度</th>
+        <th class="num">当日消耗</th><th class="num">当日退还</th>
+        <th class="num">当日冻结</th><th class="num">当日释放</th>
+        <th class="num">期末总额</th><th class="num">期末可用</th><th class="num">期末冻结</th>
+        <th>平账</th>
+      </tr></thead>
+      <tbody id="recon-tbody"></tbody>
+    </table>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>拆单流水实时事件流</h2>
+    <table>
+      <thead><tr>
+        <th>时间</th><th>请求 ID</th><th>包 ID</th><th>动作</th>
+        <th class="num">数量</th><th class="num">操作后可用</th><th class="num">操作后冻结</th>
+      </tr></thead>
+      <tbody id="ledger-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div id="tooltip"></div>
+
+<script>
+const C = {
+  available: getVar('--series-1'),
+  frozen: getVar('--series-4'),
+  consumed: getVar('--surface-2'),
+  consume: getVar('--series-1'),
+  refund: getVar('--series-3'),
+  release: getVar('--series-2'),
+  border: getVar('--border'),
+  text: getVar('--text')
+};
+function getVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+const tooltip = document.getElementById('tooltip');
+function showTip(evt, title, rows) {
+  tooltip.innerHTML = '<div class="t-title">' + title + '</div>' +
+    rows.map(r => '<div class="t-row"><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('');
+  tooltip.style.display = 'block';
+  tooltip.style.left = Math.min(evt.clientX + 14, innerWidth - 300) + 'px';
+  tooltip.style.top = (evt.clientY + 14) + 'px';
+}
+function hideTip() { tooltip.style.display = 'none'; }
+
+async function api(path) {
+  const res = await fetch(path);
+  if (!res.ok) throw new Error(path + ' -> ' + res.status);
+  return res.json();
+}
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+document.getElementById('date-input').value = todayStr();
+
+function renderPackageChart(packages) {
+  const W = 640, rowH = 46, labelW = 150, barH = 22, padTop = 8;
+  const H = padTop + packages.length * rowH + 10;
+  const maxTotal = Math.max(1, ...packages.map(p => Math.max(p.totalBalance + (p.postpaidUsed||0), p.creditLimit || 1)));
+  const barW = W - labelW - 60;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="资源包余额构成">`;
+  packages.forEach((p, i) => {
+    const y = padTop + i * rowH;
+    const granted = p.packageType === 'POSTPAID' ? p.creditLimit : (p.totalBalance + (p.postpaidUsed||0));
+    const wAvail = barW * p.availableBalance / maxTotal;
+    const wFrozen = barW * p.frozenBalance / maxTotal;
+    const wConsumed = barW * Math.max(0, granted - p.availableBalance - p.frozenBalance) / maxTotal;
+    let x = labelW;
+    const base = { id: p.id, type: p.packageType, granted, avail: p.availableBalance, fr: p.frozenBalance };
+    svg += `<text x="6" y="${y + barH/2 + 4}">#${p.id} ${p.packageType}</text>`;
+    svg += seg(x, y, wConsumed, barH, C.consumed, C.border, evt => showTip(evt, '包 #' + p.id + ' ' + p.packageType,
+      [['已消耗', base.granted - p.availableBalance - p.frozenBalance], ['总额度', base.granted]]));
+    x += wConsumed;
+    svg += seg(x, y, wAvail, barH, C.available, null, evt => showTip(evt, '包 #' + p.id + ' ' + p.packageType,
+      [['可用', p.availableBalance], ['总额度', base.granted]]));
+    x += wAvail;
+    svg += seg(x, y, wFrozen, barH, C.frozen, null, evt => showTip(evt, '包 #' + p.id + ' ' + p.packageType,
+      [['冻结中', p.frozenBalance], ['总额度', base.granted]]));
+    svg += `<text class="bar-label" x="${labelW + barW + 8}" y="${y + barH/2 + 4}">${p.availableBalance}/${base.granted}</text>`;
+  });
+  svg += '</svg>';
+  document.getElementById('chart-packages').innerHTML = svg;
+  bindSegs();
+}
+function seg(x, y, w, h, fill, stroke, handlerName) {
+  if (w < 0.3) return '';
+  const id = Math.random().toString(36).slice(2);
+  window['_h_' + id] = handlerName;
+  return `<rect class="seg" data-h="${id}" x="${x}" y="${y}" width="${Math.max(0,w-2)}" height="${h}" rx="4" fill="${fill}" ${stroke ? `stroke="${stroke}"` : ''}/>`;
+}
+function bindSegs() {
+  document.querySelectorAll('.seg').forEach(el => {
+    const h = window['_h_' + el.dataset.h];
+    if (!h) return;
+    el.addEventListener('mousemove', h);
+    el.addEventListener('mouseleave', hideTip);
+  });
+}
+
+function renderActivityChart(report) {
+  const groups = [
+    { key: 'dayConsumed', label: '消耗', color: C.consume },
+    { key: 'dayFrozen', label: '冻结', color: C.frozen },
+    { key: 'dayRefunded', label: '退还', color: C.refund },
+    { key: 'dayReleased', label: '释放', color: C.release }
+  ];
+  const W = 640, H = 240, baseY = H - 40, top = 20, barW = 78, gap = 34, left = 56;
+  const maxV = Math.max(10, ...groups.map(g => report[g.key]));
+  const gridVals = [0, .25, .5, .75, 1].map(r => Math.round(maxV * r));
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="当日活动量">`;
+  gridVals.forEach(v => {
+    const y = baseY - (baseY - top) * v / maxV;
+    svg += `<line x1="${left}" x2="${W-10}" y1="${y}" y2="${y}" stroke="${C.border}" stroke-width="1" stroke-dasharray="3 4"/>`;
+    svg += `<text x="${left-8}" y="${y+4}" text-anchor="end">${v}</text>`;
+  });
+  groups.forEach((g, i) => {
+    const v = report[g.key];
+    const x = left + 28 + i * (barW + gap);
+    const h = (baseY - top) * v / maxV;
+    const y = baseY - h;
+    const id = Math.random().toString(36).slice(2);
+    window['_a_' + id] = evt => showTip(evt, g.label + ' ' + g.key, [['数量', v], ['对账日期', report.date]]);
+    if (v > 0) {
+      svg += `<rect class="seg" data-a="${id}" x="${x}" y="${y}" width="${barW}" height="${Math.max(2,h)}" rx="4" fill="${g.color}"/>`;
+      svg += `<text class="bar-label" x="${x + barW/2}" y="${y - 7}" text-anchor="middle">${v}</text>`;
+    } else {
+      // Zero value: a subtle baseline marker instead of an empty bar.
+      svg += `<rect class="seg" data-a="${id}" x="${x}" y="${baseY - 3}" width="${barW}" height="3" rx="2" fill="${C.border}"/>`;
+      svg += `<text x="${x + barW/2}" y="${y - 7}" text-anchor="middle">0</text>`;
+    }
+    svg += `<text x="${x + barW/2}" y="${baseY + 18}" text-anchor="middle">${g.label}</text>`;
+  });
+  svg += '</svg>';
+  document.getElementById('chart-activity').innerHTML = svg;
+  document.querySelectorAll('.seg[data-a]').forEach(el => {
+    const h = window['_a_' + el.dataset.a];
+    el.addEventListener('mousemove', h);
+    el.addEventListener('mouseleave', hideTip);
+  });
+}
+
+function renderRecon(report) {
+  document.getElementById('recon-tbody').innerHTML = report.packages.map(p => `
+    <tr>
+      <td>${p.packageId}</td><td>${p.packageType}</td>
+      <td class="num">${p.openingTotal}</td>
+      <td class="num">${p.dayConsumed}</td>
+      <td class="num">${p.dayRefunded}</td>
+      <td class="num">${p.dayFrozen}</td>
+      <td class="num">${p.dayReleased}</td>
+      <td class="num">${p.closingTotal}</td>
+      <td class="num">${p.closingAvailable}</td>
+      <td class="num">${p.closingFrozen}</td>
+      <td>${p.balanced ? '<span class="badge ok">平账</span>' : '<span class="badge bad">不平</span>'}</td>
+    </tr>`).join('');
+  const el = document.getElementById('kpi-balanced');
+  el.innerHTML = report.accountBalanced
+    ? '<span class="badge ok">✓ 全部平账</span>'
+    : '<span class="badge bad">✗ 存在不平</span>';
+  document.getElementById('kpi-date').textContent = '对账日期 ' + report.date;
+}
+
+async function loadLedgers(accountId) {
+  const reqs = await api('/api/accounts/' + accountId + '/requests');
+  const rows = reqs.flatMap(r => r.ledgers.map(l => ({...l, status: r.status})))
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    .slice(0, 40);
+  document.getElementById('ledger-tbody').innerHTML = rows.map(l => `
+    <tr>
+      <td class="muted">${new Date(l.createdAt).toLocaleTimeString('zh-CN',{hour12:false})}</td>
+      <td style="font-family:monospace;font-size:11.5px">${l.requestId}</td>
+      <td>#${l.packageId}</td>
+      <td><span class="ledger-action a-${l.action}">${l.action}</span></td>
+      <td class="num">${l.qty}</td>
+      <td class="num">${l.availableAfter}</td>
+      <td class="num">${l.frozenAfter}</td>
+    </tr>`).join('') || '<tr><td colspan="7" class="muted">暂无流水</td></tr>';
+}
+
+async function loadAll() {
+  const accountId = Number(document.getElementById('account-input').value) || 1001;
+  const date = document.getElementById('date-input').value || todayStr();
+  try {
+    const [acc, report] = await Promise.all([
+      api('/api/accounts/' + accountId),
+      api('/api/reconciliation/accounts/' + accountId + '?date=' + date)
+    ]);
+    document.getElementById('kpi-available').textContent = acc.totalAvailable;
+    document.getElementById('kpi-frozen').textContent = acc.totalFrozen;
+    document.getElementById('kpi-postpaid').textContent =
+      acc.packages.filter(p => p.packageType === 'POSTPAID').reduce((s, p) => s + p.postpaidUsed, 0);
+    renderPackageChart(acc.packages);
+    renderActivityChart(report);
+    renderRecon(report);
+    await loadLedgers(accountId);
+  } catch (e) {
+    console.warn(e);
+  }
+}
+loadAll();
+setInterval(() => { if (document.getElementById('auto').checked) loadAll(); }, 5000);
+</script>
+</body>
+</html>
